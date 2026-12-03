@@ -117,6 +117,14 @@ def test_task_completed_without_assignee_deny(team):
     assert "assignee" in r.json()["message"]
 
 
+def test_completion_reports_every_missing_requirement(team):
+    task = team["owner"].create_task(team["project"]["id"], description=None)
+    r = team["owner"].patch(f"/api/tasks/{task['id']}", {"status": "Completed"})
+    reasons = r.json()["error"]["details"]["reasons"]
+    assert r.status_code == 422 and len(reasons) == 2
+    assert "assignee" in reasons[0] and "description" in reasons[1] and "due date" in reasons[1]
+
+
 def test_task_completed_with_incomplete_required_fields_deny(team):
     task = team["owner"].create_task(team["project"]["id"], description=None, assignee_id=team["member"].id)
     r = team["member"].patch(f"/api/tasks/{task['id']}", {"status": "Completed"})

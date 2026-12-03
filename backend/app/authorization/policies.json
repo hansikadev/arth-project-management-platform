@@ -52,7 +52,7 @@
     "task:complete": {
       "description": "A task may only be marked Completed if it has an assignee and all required information.",
       "on_deny": "policy_violation",
-      "rule": { "all": ["task_has_assignee", "task_has_required_fields"] }
+      "rule": { "all": ["task_has_assignee", "task_has_required_fields"], "collect": true }
     }
   }
 }

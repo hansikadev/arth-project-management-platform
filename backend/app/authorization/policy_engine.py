@@ -3,6 +3,7 @@
 The engine loads declarative rules from policies.json. A rule is a tree of:
     "condition_name"                      -> a registered predicate
     {"all": [rule, ...], "message"?: str} -> every child must pass
+                                             (add "collect": true to report every failure, not just the first)
     {"any": [rule, ...], "message"?: str} -> at least one child must pass
     {"not": rule, "message": str}         -> child must fail
 Anything without a policy is denied (default deny).
@@ -78,10 +79,15 @@ class PolicyEngine:
             ok = bool(cond.check(ctx))
             return ok, [] if ok else [cond.failure_message(ctx)]
         if "all" in node:
-            for child in node["all"]:  # short-circuit on first failure
+            failures: list[str] = []
+            for child in node["all"]:
                 ok, reasons = self._eval(child, ctx)
                 if not ok:
-                    return False, [node["message"]] if "message" in node else reasons
+                    if not node.get("collect"):  # default: short-circuit on the first failure
+                        return False, [node["message"]] if "message" in node else reasons
+                    failures.extend(reasons)
+            if failures:
+                return False, [node["message"]] if "message" in node else failures
             return True, []
         if "any" in node:
             collected: list[str] = []
