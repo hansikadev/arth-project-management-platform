@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ISSUER: str = "arth-pm"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    BCRYPT_ROUNDS: int = 12
 
     # Comma-separated list, e.g. "http://localhost:5173,http://localhost:3000"
     CORS_ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
