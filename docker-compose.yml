@@ -1,0 +1,61 @@
+# Start everything:   docker compose up --build
+# Frontend: http://localhost:3000   API: http://localhost:8000   Swagger: http://localhost:8000/docs
+# Values come from ./.env (copy .env.example); the defaults below are for local development only.
+name: arth-pm
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arth_pm}
+      POSTGRES_USER: ${POSTGRES_USER:-arth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arth_dev_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5433}:5432" # 5433 on the host to avoid clashing with a local PostgreSQL
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-docker}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-arth}:${POSTGRES_PASSWORD:-arth_dev_password}@db:5432/${POSTGRES_DB:-arth_pm}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-change-me-in-your-env-file-0123456789}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      db:
+        condition: service_healthy # migrations run in the entrypoint once the DB is ready
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+
+volumes:
+  pgdata:
